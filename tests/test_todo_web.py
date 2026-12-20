@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
+import tempfile
 import threading
 import unittest
 from datetime import date
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from typing import Any, Dict, Tuple
+from unittest.mock import patch
 
-from todo_app.database import TodoDatabase
+import api.index as vercel_entry
+from todo_app.database import TodoDatabase, default_db_path
 from todo_app.date_utils import (
     format_due_date,
     is_due_today,
@@ -268,6 +274,91 @@ class WebAPIIntegrationTests(unittest.TestCase):
         status, not_found = self._request("GET", "/api/tasks/999999")
         self.assertEqual(status, 404)
         self.assertIn("not found", not_found["error"].lower())
+
+
+class VercelDeploymentTests(unittest.TestCase):
+    def test_default_db_path_uses_tempdir_on_vercel(self) -> None:
+        with patch.dict(os.environ, {"VERCEL": "1"}, clear=False):
+            os.environ.pop("TODO_DB_PATH", None)
+            expected = Path(tempfile.gettempdir()) / "todo.db"
+            self.assertEqual(default_db_path(), expected)
+
+        with patch.dict(os.environ, {"VERCEL": "1", "TODO_DB_PATH": ":memory:"}, clear=False):
+            self.assertEqual(str(default_db_path()), ":memory:")
+
+    def test_vercel_json_config_is_valid(self) -> None:
+        config_path = Path(__file__).resolve().parent.parent / "vercel.json"
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        self.assertIn({"source": "/(.*)", "destination": "/api/index"}, config["rewrites"])
+        fn_cfg = config["functions"]["api/index.py"]
+        self.assertEqual(fn_cfg["includeFiles"], "todo_app/web/static/**")
+
+    def test_vercel_handler_serves_ui_and_api_on_plain_http_server(self) -> None:
+        self.assertTrue(issubclass(vercel_entry.handler, BaseHTTPRequestHandler))
+
+        test_db = TodoDatabase(":memory:")
+        prev_db = vercel_entry._DB_INSTANCE
+        vercel_entry._DB_INSTANCE = test_db
+        server = HTTPServer(("127.0.0.1", 0), vercel_entry.handler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                # Root UI route
+                conn.request("GET", "/")
+                resp = conn.getresponse()
+                body = resp.read().decode("utf-8")
+                self.assertEqual(resp.status, 200)
+                self.assertIn("text/html", resp.getheader("Content-Type", ""))
+                self.assertIn("Focus To-Do", body)
+
+                # Direct function URL also serves UI
+                conn.request("GET", "/api/index")
+                resp = conn.getresponse()
+                body = resp.read().decode("utf-8")
+                self.assertEqual(resp.status, 200)
+                self.assertIn("Focus To-Do", body)
+
+                # Static JS asset
+                conn.request("GET", "/static/app.js")
+                resp = conn.getresponse()
+                body = resp.read().decode("utf-8")
+                self.assertEqual(resp.status, 200)
+                self.assertIn("SMART_VIEWS", body)
+
+                # REST API CRUD through Vercel handler
+                conn.request(
+                    "POST",
+                    "/api/tasks",
+                    body=json.dumps({"title": "Deploy on Vercel", "priority": 3}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                )
+                resp = conn.getresponse()
+                created = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(resp.status, 201)
+                task_id = created["task"]["id"]
+
+                conn.request("GET", "/api/tasks?view=all")
+                resp = conn.getresponse()
+                listed = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(resp.status, 200)
+                self.assertEqual([t["id"] for t in listed["tasks"]], [task_id])
+
+                conn.request("DELETE", f"/api/tasks/{task_id}")
+                resp = conn.getresponse()
+                deleted = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(resp.status, 200)
+                self.assertTrue(deleted["deleted"])
+            finally:
+                conn.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            test_db.close()
+            vercel_entry._DB_INSTANCE = prev_db
 
 
 if __name__ == "__main__":

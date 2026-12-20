@@ -49,8 +49,16 @@ class TodoRequestHandler(BaseHTTPRequestHandler):
 
     server: TodoHTTPServer  # type: ignore[assignment]
 
+    @property
+    def db(self) -> TodoDatabase:
+        return self.server.db
+
+    @property
+    def quiet(self) -> bool:
+        return bool(getattr(self.server, "quiet", False))
+
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        if not self.server.quiet:
+        if not self.quiet:
             super().log_message(format, *args)
 
     # ------------------------------------------------------------------
@@ -224,7 +232,7 @@ class TodoRequestHandler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------
 
     def _handle_api_get(self, path: str, qs: Dict[str, list[str]]) -> None:
-        db = self.server.db
+        db = self.db
 
         if path == "/api/health":
             self._send_json({"status": "ok", "today": today_iso()})
@@ -304,7 +312,7 @@ class TodoRequestHandler(BaseHTTPRequestHandler):
         self._send_error_json("API endpoint not found.", HTTPStatus.NOT_FOUND)
 
     def _handle_api_post(self, path: str, body: Dict[str, Any]) -> None:
-        db = self.server.db
+        db = self.db
 
         if path == "/api/tasks":
             title = str(body.get("title", "")).strip()
@@ -358,7 +366,7 @@ class TodoRequestHandler(BaseHTTPRequestHandler):
         self._send_error_json("API endpoint not found.", HTTPStatus.NOT_FOUND)
 
     def _handle_api_patch(self, path: str, body: Dict[str, Any]) -> None:
-        db = self.server.db
+        db = self.db
 
         m_task = _TASK_ID_RE.match(path)
         if m_task:
@@ -418,7 +426,7 @@ class TodoRequestHandler(BaseHTTPRequestHandler):
         self._send_error_json("API endpoint not found.", HTTPStatus.NOT_FOUND)
 
     def _handle_api_delete(self, path: str) -> None:
-        db = self.server.db
+        db = self.db
 
         if path == "/api/tasks/completed":
             cleared = db.clear_completed()

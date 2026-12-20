@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import tempfile
 import threading
 from datetime import date, datetime
 from pathlib import Path
@@ -25,13 +26,22 @@ DEFAULT_LIST_COLORS = [
 
 
 def default_db_path() -> Path:
-    """Return the local SQLite database path (honors TODO_DB_PATH env override)."""
+    """Return the local SQLite database path (honors TODO_DB_PATH env override).
+
+    On Vercel's read-only serverless filesystem (VERCEL env set), falls back to
+    the writable ephemeral temp directory (/tmp/todo.db) so the app does not
+    crash on startup. Data stored there is ephemeral and does not persist across
+    cold starts or separate function instances.
+    """
     env_path = os.environ.get("TODO_DB_PATH", "").strip()
     if env_path:
         path = Path(env_path)
         if str(path) != ":memory:":
             path.parent.mkdir(parents=True, exist_ok=True)
         return path
+
+    if os.environ.get("VERCEL"):
+        return Path(tempfile.gettempdir()) / "todo.db"
 
     base_dir = Path(__file__).resolve().parent.parent / "data"
     base_dir.mkdir(parents=True, exist_ok=True)
