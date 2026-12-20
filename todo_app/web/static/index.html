@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus To-Do</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%232563EB'/%3E%3Cpath d='M9.5 16.5L14 21L22.5 11.5' fill='none' stroke='%23FFFFFF' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Mobile backdrop for sidebar/inspector -->
+    <div id="mobile-backdrop" class="mobile-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- Left Navigation Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigation">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="26" height="26">
+              <circle cx="14" cy="14" r="13" fill="currentColor" />
+              <path d="M8.5 14.5L12.3 18.3L19.8 10.2" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="brand-name">Focus To-Do</span>
+        </div>
+        <button id="sidebar-close-btn" class="icon-btn mobile-only" type="button" title="Close navigation" aria-label="Close navigation">
+          <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <nav class="smart-nav" id="smart-views-list" aria-label="Smart views"></nav>
+
+      <div class="sidebar-divider"></div>
+
+      <div class="projects-header">
+        <span class="section-label">PROJECTS</span>
+        <button id="new-project-btn" class="text-action-btn" type="button">+ New</button>
+      </div>
+
+      <nav class="projects-list" id="projects-list" aria-label="Projects"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-divider footer-divider"></div>
+        <div class="footer-actions">
+          <button id="theme-toggle-btn" class="theme-btn" type="button" title="Toggle Light / Dark mode (Alt+D)">
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-label">Dark Mode</span>
+          </button>
+          <button id="shortcuts-btn" class="icon-btn shortcuts-trigger" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+            <span>?</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Center Workspace -->
+    <main class="main-pane" id="main-pane">
+      <header class="view-header">
+        <div class="view-title-group">
+          <button id="sidebar-open-btn" class="icon-btn mobile-only" type="button" title="Open navigation" aria-label="Open navigation">
+            <svg viewBox="0 0 20 20" width="20" height="20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <span id="view-project-dot" class="project-dot large hidden" aria-hidden="true"></span>
+          <div class="view-heading-text">
+            <h1 id="view-title" class="view-title">Today</h1>
+            <p id="view-subtitle" class="view-subtitle"></p>
+          </div>
+        </div>
+        <div class="view-header-actions">
+          <button id="edit-active-project-btn" class="btn btn-secondary btn-sm hidden" type="button">Edit Project</button>
+          <button id="clear-completed-btn" class="btn btn-danger-soft btn-sm hidden" type="button">Clear Completed</button>
+        </div>
+      </header>
+
+      <!-- Filter & Search Toolbar -->
+      <section class="toolbar" aria-label="Search and filters">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <input id="search-input" type="text" placeholder="Search tasks, notes, or projects..." autocomplete="off" aria-label="Search tasks" />
+          <button id="clear-search-btn" class="clear-search-btn hidden" type="button" title="Clear search" aria-label="Clear search">&times;</button>
+        </div>
+
+        <div class="toolbar-controls">
+          <label class="select-wrap" aria-label="Filter by priority">
+            <select id="priority-filter" class="toolbar-select">
+              <option value="all">All Priorities</option>
+              <option value="4">Urgent</option>
+              <option value="3">High</option>
+              <option value="2">Medium</option>
+              <option value="1">Low</option>
+            </select>
+          </label>
+
+          <label class="select-wrap" aria-label="Sort tasks">
+            <select id="sort-select" class="toolbar-select">
+              <option value="smart">Sort: Smart</option>
+              <option value="due_date">Sort: Due Date</option>
+              <option value="priority">Sort: Priority</option>
+              <option value="title">Sort: Title (A-Z)</option>
+              <option value="newest">Sort: Newest</option>
+            </select>
+          </label>
+
+          <label class="toggle-chip" id="show-done-wrap">
+            <input type="checkbox" id="show-done-checkbox" />
+            <span>Show Done</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Quick-Add Task Card -->
+      <section class="quick-add-wrap" aria-label="Quick add task">
+        <form id="quick-add-form" class="quick-add-card" autocomplete="off">
+          <div class="quick-add-top">
+            <span class="quick-plus" aria-hidden="true">+</span>
+            <input
+              id="quick-title-input"
+              type="text"
+              class="quick-title-input"
+              placeholder="Add a new task..."
+              aria-label="New task title"
+            />
+            <button id="quick-add-submit" class="btn btn-primary" type="submit">Add Task</button>
+          </div>
+          <div class="quick-add-meta">
+            <div class="quick-meta-pills">
+              <select id="quick-priority-select" class="meta-pill-select prio-2" aria-label="New task priority">
+                <option value="4">⚑ Urgent</option>
+                <option value="3">⚑ High</option>
+                <option value="2" selected>⚑ Medium</option>
+                <option value="1">⚑ Low</option>
+              </select>
+
+              <button id="quick-due-btn" type="button" class="meta-pill-btn due-today" title="Choose due date">
+                <span id="quick-due-label">📅 Today</span>
+              </button>
+
+              <select id="quick-list-select" class="meta-pill-select list-select" aria-label="New task project">
+                <option value="">📥 Inbox</option>
+              </select>
+            </div>
+            <span class="quick-hint">Press Enter to add</span>
+          </div>
+        </form>
+      </section>
+
+      <!-- Task List -->
+      <section class="task-list-section" aria-label="Task list">
+        <div id="task-list" class="task-list" role="list"></div>
+      </section>
+    </main>
+
+    <!-- Right Task Detail Inspector -->
+    <aside id="detail-panel" class="detail-panel hidden" aria-label="Task details">
+      <div class="detail-header">
+        <h2>Task Details</h2>
+        <button id="detail-close-btn" class="icon-btn" type="button" title="Close details (Esc)" aria-label="Close details">
+          <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <form id="detail-form" class="detail-body" autocomplete="off">
+        <label class="detail-complete-row">
+          <input type="checkbox" id="detail-completed" />
+          <span id="detail-completed-text">Mark as completed</span>
+        </label>
+
+        <div class="form-field">
+          <label for="detail-title">Title</label>
+          <input id="detail-title" type="text" required placeholder="Task title" />
+        </div>
+
+        <div class="form-field">
+          <label>Priority</label>
+          <div id="detail-priority-group" class="priority-segmented" role="radiogroup" aria-label="Task priority">
+            <button type="button" class="prio-seg-btn" data-priority="1">Low</button>
+            <button type="button" class="prio-seg-btn" data-priority="2">Medium</button>
+            <button type="button" class="prio-seg-btn" data-priority="3">High</button>
+            <button type="button" class="prio-seg-btn" data-priority="4">Urgent</button>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="detail-due-input">Due Date</label>
+          <div class="due-input-row">
+            <input id="detail-due-input" type="text" placeholder="YYYY-MM-DD" />
+            <button id="detail-calendar-btn" type="button" class="btn btn-secondary btn-sm" title="Open calendar picker">📅</button>
+          </div>
+          <div class="due-presets-row">
+            <button type="button" class="preset-chip" data-due-preset="today">Today</button>
+            <button type="button" class="preset-chip" data-due-preset="tomorrow">Tomorrow</button>
+            <button type="button" class="preset-chip" data-due-preset="+7d">+7 Days</button>
+            <button type="button" class="preset-chip preset-clear" data-due-preset="clear">Clear</button>
+          </div>
+          <p id="detail-due-error" class="field-error hidden"></p>
+        </div>
+
+        <div class="form-field">
+          <label for="detail-list-select">Project</label>
+          <select id="detail-list-select"></select>
+        </div>
+
+        <div class="form-field form-field-grow">
+          <label for="detail-notes">Notes</label>
+          <textarea id="detail-notes" rows="6" placeholder="Add details, links, or checklist notes..."></textarea>
+        </div>
+
+        <div id="detail-timestamps" class="detail-timestamps"></div>
+
+        <div class="detail-footer">
+          <button id="detail-delete-btn" type="button" class="btn btn-danger-soft">Delete</button>
+          <button id="detail-save-btn" type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Project Create / Edit Modal -->
+  <div id="project-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="project-modal-title">Create New Project</h3>
+        <button type="button" class="icon-btn" data-close-modal="project-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="project-form" autocomplete="off">
+        <div class="form-field">
+          <label for="project-name-input">Project Name</label>
+          <input id="project-name-input" type="text" placeholder="e.g., Fitness, Study, Side Project" required />
+        </div>
+        <div class="form-field">
+          <label>Color</label>
+          <div id="project-color-swatches" class="color-swatches" role="radiogroup" aria-label="Project color"></div>
+        </div>
+        <p id="project-form-error" class="field-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal="project-modal">Cancel</button>
+          <button id="project-submit-btn" type="submit" class="btn btn-primary">Create Project</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Interactive Calendar Date Picker Modal -->
+  <div id="datepicker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="datepicker-title">
+    <div class="modal-card datepicker-card">
+      <div class="modal-header">
+        <h3 id="datepicker-title">Select Due Date</h3>
+        <button type="button" class="icon-btn" data-close-modal="datepicker-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="datepicker-presets">
+        <button type="button" class="preset-chip" data-cal-preset="today">Today</button>
+        <button type="button" class="preset-chip" data-cal-preset="tomorrow">Tomorrow</button>
+        <button type="button" class="preset-chip" data-cal-preset="+7d">+7 Days</button>
+        <button type="button" class="preset-chip preset-clear" data-cal-preset="clear">Clear</button>
+      </div>
+      <div class="datepicker-nav">
+        <button id="cal-prev-btn" type="button" class="icon-btn" aria-label="Previous month">&lsaquo;</button>
+        <span id="cal-month-label" class="cal-month-label"></span>
+        <button id="cal-next-btn" type="button" class="icon-btn" aria-label="Next month">&rsaquo;</button>
+      </div>
+      <div class="calendar-weekdays">
+        <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+      </div>
+      <div id="calendar-grid" class="calendar-grid"></div>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card confirm-card">
+      <div class="modal-header">
+        <h3 id="confirm-modal-title">Confirm Action</h3>
+        <button type="button" class="icon-btn" data-close-modal="confirm-modal" aria-label="Close">&times;</button>
+      </div>
+      <p id="confirm-modal-message" class="confirm-message"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirm-modal">Cancel</button>
+        <button id="confirm-ok-btn" type="button" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title">
+    <div class="modal-card shortcuts-card">
+      <div class="modal-header">
+        <h3 id="shortcuts-modal-title">Keyboard Shortcuts</h3>
+        <button type="button" class="icon-btn" data-close-modal="shortcuts-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="shortcuts-list">
+        <div class="shortcut-row"><span>Focus quick-add input</span><kbd>N</kbd></div>
+        <div class="shortcut-row"><span>Focus search box</span><kbd>/</kbd> or <kbd>Ctrl + K</kbd></div>
+        <div class="shortcut-row"><span>Toggle Light / Dark theme</span><kbd>Alt + D</kbd></div>
+        <div class="shortcut-row"><span>Switch Smart Views</span><kbd>Alt + 1</kbd> – <kbd>Alt + 5</kbd></div>
+        <div class="shortcut-row"><span>Save task details</span><kbd>Ctrl + S</kbd></div>
+        <div class="shortcut-row"><span>Close inspector or modal</span><kbd>Esc</kbd></div>
+        <div class="shortcut-row"><span>Show this help</span><kbd>?</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right-Click Context Menu for Projects -->
+  <div id="project-context-menu" class="context-menu hidden" role="menu">
+    <button id="ctx-edit-project" type="button" class="context-menu-item" role="menuitem">Edit Project</button>
+    <button id="ctx-delete-project" type="button" class="context-menu-item danger" role="menuitem">Delete Project</button>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
